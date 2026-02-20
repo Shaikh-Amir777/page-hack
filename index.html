@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secure Terminal</title>
+
+  <style>
+    body {
+      margin: 0;
+      background: #000;
+      color: #00ff66;
+      font-family: Consolas, monospace;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .terminal {
+      width: 95%;
+      max-width: 900px;
+      height: 85vh;
+      border: 2px solid #00ff66;
+      border-radius: 12px;
+      padding: 15px;
+      box-shadow: 0 0 25px rgba(0, 255, 102, 0.3);
+      overflow-y: auto;
+      background: rgba(0, 0, 0, 0.95);
+      position: relative;
+    }
+
+    .title {
+      font-size: 16px;
+      margin-bottom: 10px;
+      opacity: 0.9;
+    }
+
+    .line {
+      margin: 6px 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .blink {
+      display: inline-block;
+      width: 10px;
+      height: 18px;
+      background: #00ff66;
+      margin-left: 4px;
+      animation: blink 0.9s infinite;
+      vertical-align: bottom;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    .danger {
+      color: #ff3333;
+      text-shadow: 0 0 10px rgba(255, 51, 51, 0.4);
+    }
+
+    .info {
+      color: #00d9ff;
+    }
+
+    .success {
+      color: #00ff66;
+    }
+
+    .finalBox {
+      margin-top: 15px;
+      padding: 14px;
+      border: 2px dashed #00ff66;
+      border-radius: 12px;
+      background: rgba(0, 255, 102, 0.05);
+      font-size: 18px;
+      line-height: 1.5;
+    }
+
+    .btn {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border: 1px solid #00ff66;
+      border-radius: 10px;
+      background: transparent;
+      color: #00ff66;
+      font-family: Consolas, monospace;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .btn:hover {
+      background: rgba(0, 255, 102, 0.12);
+    }
+
+    /* Tap to enable sound overlay */
+    .soundOverlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.92);
+      border-radius: 12px;
+      z-index: 10;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .soundOverlay h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      color: #00ff66;
+    }
+
+    .soundOverlay p {
+      margin: 0 0 14px;
+      font-size: 14px;
+      opacity: 0.9;
+      color: #ccc;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="terminal" id="terminal">
+    <div class="soundOverlay" id="soundOverlay">
+      <div>
+        <h2>🔊 Sound Enabled?</h2>
+        <p>Tap to start the terminal simulation</p>
+        <button class="btn" id="startBtn">Start</button>
+      </div>
+    </div>
+
+    <div class="title">root@secure-node:~$ <span class="blink"></span></div>
+  </div>
+
+  <script>
+    const terminal = document.getElementById("terminal");
+    const overlay = document.getElementById("soundOverlay");
+    const startBtn = document.getElementById("startBtn");
+
+    // ---- SOUND (Web Audio API) ----
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+    }
+
+    // Simple beep generator
+    function beep(freq = 700, duration = 0.08, volume = 0.04) {
+      if (!audioCtx) return;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = "square";
+      osc.frequency.value = freq;
+
+      gain.gain.value = volume;
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start();
+
+      setTimeout(() => {
+        osc.stop();
+      }, duration * 1000);
+    }
+
+    function dangerBeep() {
+      beep(420, 0.09, 0.05);
+    }
+
+    function successBeep() {
+      beep(880, 0.06, 0.03);
+    }
+
+    function infoBeep() {
+      beep(650, 0.05, 0.02);
+    }
+
+    // ---- TERMINAL LINES ----
+    const lines = [
+      { text: "Initializing secure connection...", type: "info", delay: 700, sound: "info" },
+      { text: "Connecting to target device...", type: "info", delay: 900, sound: "info" },
+      { text: "Handshake complete ✅", type: "success", delay: 900, sound: "success" },
+      { text: "Scanning device ports: 80, 443, 8080, 22 ...", type: "info", delay: 1100, sound: "info" },
+      { text: "Port 8080 OPEN ⚠️", type: "danger", delay: 900, sound: "danger" },
+      { text: "Bypassing firewall rules...", type: "info", delay: 1200, sound: "info" },
+      { text: "Access token found: ************", type: "success", delay: 900, sound: "success" },
+      { text: "Injecting payload (simulated) ...", type: "danger", delay: 1100, sound: "danger" },
+      { text: "Payload status: RUNNING...", type: "danger", delay: 900, sound: "danger" },
+
+      // CONTACTS PROGRESS
+      { progress: true, label: "Extracting contacts (deleting)", type: "info", delay: 25 },
+
+      // GALLERY PROGRESS
+      { progress: true, label: "Extracting gallery (deleting)", type: "info", delay: 25 },
+
+      { text: "Uploading data to secure server (deleting) ...", type: "danger", delay: 1200, sound: "danger" },
+      { text: "⚠️ WARNING: Device may shut down in 5 seconds...", type: "danger", delay: 1500, sound: "danger" },
+      { text: "5...", type: "danger", delay: 700, sound: "danger" },
+      { text: "4...", type: "danger", delay: 700, sound: "danger" },
+      { text: "3...", type: "danger", delay: 700, sound: "danger" },
+      { text: "2...", type: "danger", delay: 700, sound: "danger" },
+      { text: "1...", type: "danger", delay: 700, sound: "danger" },
+    ];
+
+    function addLine(text, type = "") {
+      const div = document.createElement("div");
+      div.className = `line ${type}`;
+      div.textContent = text;
+      terminal.appendChild(div);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function playLineSound(type) {
+      if (type === "danger") dangerBeep();
+      else if (type === "success") successBeep();
+      else infoBeep();
+    }
+
+    async function run() {
+      for (const l of lines) {
+
+        // Progress line
+        if (l.progress) {
+          const div = document.createElement("div");
+          div.className = `line ${l.type}`;
+          terminal.appendChild(div);
+
+          for (let p = 1; p <= 100; p++) {
+            div.textContent = `${l.label} ... ${p}%`;
+            terminal.scrollTop = terminal.scrollHeight;
+
+            // small beep every 10%
+            if (p % 10 === 0) infoBeep();
+
+            await new Promise((res) => setTimeout(res, l.delay));
+          }
+
+          continue;
+        }
+
+        // Normal line
+        await new Promise((res) => setTimeout(res, l.delay));
+        addLine(l.text, l.type);
+        playLineSound(l.sound);
+      }
+
+      await new Promise((res) => setTimeout(res, 800));
+      successBeep();
+
+      const final = document.createElement("div");
+      final.className = "finalBox";
+      final.innerHTML = `
+        😂 PRANK HO GAYA BHAI! <br/>
+        Chill... kuch bhi hack nahi hua. <br/><br/>
+        <span class="info">Tip:</span> Aise links pe real life me kabhi trust mat karna 😄
+        <br/>
+        <button class="btn" id="againBtn">Run Again</button>
+      `;
+      terminal.appendChild(final);
+      terminal.scrollTop = terminal.scrollHeight;
+
+      document.getElementById("againBtn").addEventListener("click", () => {
+        location.reload();
+      });
+    }
+
+    // Start only after user tap (required for mobile sound)
+    startBtn.addEventListener("click", async () => {
+      initAudio();
+      if (audioCtx && audioCtx.state === "suspended") {
+        await audioCtx.resume();
+      }
+
+      overlay.style.display = "none";
+      run();
+    });
+  </script>
+</body>
+</html>
